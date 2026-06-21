@@ -644,38 +644,7 @@
   .manage-item-row:nth-child(even) { background: var(--gray-light); }
   .manage-item-row.is-custom { background: #FFF8E1; }
   .manage-item-info { flex: 1; }
-  .manage-item-par {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
-    flex: 0 0 auto;
-  }
-  .manage-item-par label {
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: 0.4px;
-    color: var(--text-mid);
-    text-transform: uppercase;
-  }
-  .manage-item-par input {
-    width: 52px;
-    border: 1px solid var(--pink-light);
-    border-radius: 8px;
-    padding: 7px 4px;
-    font-size: 15px;
-    font-weight: 600;
-    text-align: center;
-    color: var(--text-dark);
-    background: var(--white);
-    -moz-appearance: textfield;
-    appearance: textfield;
-    min-height: 40px;
-  }
-  .manage-item-par input::-webkit-inner-spin-button,
-  .manage-item-par input::-webkit-outer-spin-button { -webkit-appearance: none; }
   .manage-item-name { font-size: 13px; color: var(--text-dark); }
-  .item-par { font-size: 10px; color: var(--pink); font-weight: 600; margin-top: 2px; }
   .manage-item-meta { font-size: 10px; color: var(--text-mid); margin-top: 2px; }
   .manage-item-badge {
     font-size: 9px;
@@ -921,7 +890,7 @@
 <div id="page-manage" class="page">
 
   <div class="manage-intro">
-    Add or remove items <strong>by category</strong>, and set a <strong>Par</strong> (target stock) for any item. When a par is set, entering "We have" on the Inventory page auto-suggests "To order" (Par − Have). Custom items are saved to this device. Base items cannot be removed.
+    Add or remove items <strong>by category</strong>. Custom items are saved to this device and appear in the Inventory and Pricing pages. Base items cannot be removed.
   </div>
 
   <div id="manage-sections"></div>
@@ -1108,7 +1077,6 @@ const LS_KEYS = {
   inventory:   'br_inventory',
   prices:      'br_prices',
   customItems: 'br_custom_items',
-  pars:        'br_pars',
   history:     'br_history',
   staffDate:   'br_staff_date',
   schema:      'br_schema',
@@ -1174,10 +1142,9 @@ function loadState() {
       inventory:   JSON.parse(localStorage.getItem(LS_KEYS.inventory))   || {},
       prices:      JSON.parse(localStorage.getItem(LS_KEYS.prices))      || {},
       customItems: JSON.parse(localStorage.getItem(LS_KEYS.customItems)) || {},
-      pars:        JSON.parse(localStorage.getItem(LS_KEYS.pars))        || {},
       history:     JSON.parse(localStorage.getItem(LS_KEYS.history))     || [],
     };
-  } catch(e) { return { inventory: {}, prices: {}, customItems: {}, pars: {}, history: [] }; }
+  } catch(e) { return { inventory: {}, prices: {}, customItems: {}, history: [] }; }
 }
 
 const state = loadState();
@@ -1185,7 +1152,6 @@ const state = loadState();
 function saveInventory()   { localStorage.setItem(LS_KEYS.inventory,   JSON.stringify(state.inventory)); }
 function savePrices()      { localStorage.setItem(LS_KEYS.prices,      JSON.stringify(state.prices)); }
 function saveCustomItems() { localStorage.setItem(LS_KEYS.customItems, JSON.stringify(state.customItems)); }
-function savePars()        { localStorage.setItem(LS_KEYS.pars,        JSON.stringify(state.pars)); }
 function saveHistory()     { localStorage.setItem(LS_KEYS.history,     JSON.stringify(state.history)); }
 
 function showToast(msg) {
@@ -1208,18 +1174,6 @@ function setPrice(id, val) {
   state.prices[id] = val;
   savePrices();
 }
-function getPar(id) {
-  return state.pars[id] || 0;
-}
-function setPar(id, val) {
-  if (val > 0) state.pars[id] = val;
-  else delete state.pars[id];
-  savePars();
-}
-
-// Tracks which "to order" fields the user typed manually this session, so the
-// par-based auto-suggestion never overwrites a value entered by hand.
-const orderManual = {};
 function getCustomItems(sectionId) {
   if (!state.customItems[sectionId]) state.customItems[sectionId] = [];
   return state.customItems[sectionId];
@@ -1269,19 +1223,17 @@ function makeItemRow(item) {
   const ds = domSafe(item.id);
   row.id = `inv-row-${ds}`;
   const inv = getInv(item.id);
-  const par = getPar(item.id);
-  const parHint = par > 0 ? `<div class="item-par">Par: ${par}</div>` : '';
   row.innerHTML = `
-    <div class="item-name">${item.name}${parHint}</div>
+    <div class="item-name">${item.name}</div>
     <div style="text-align:center;"><span class="item-unit">${item.unit}</span></div>
     <input type="number" min="0" value="${inv.have || ''}" placeholder="0"
       id="have-${ds}" inputmode="numeric" class="${inv.have ? 'has-value' : ''}"
-      onchange="onHaveInput('${item.id}',this.value)"
-      oninput="onHaveInput('${item.id}',this.value)" />
+      onchange="setVal('${item.id}','have',this.value)"
+      oninput="setVal('${item.id}','have',this.value)" />
     <input type="number" min="0" value="${inv.order || ''}" placeholder="0"
       id="order-${ds}" inputmode="numeric" class="${inv.order ? 'order-value' : ''}"
-      onchange="onOrderInput('${item.id}',this.value)"
-      oninput="onOrderInput('${item.id}',this.value)" />
+      onchange="setVal('${item.id}','order',this.value)"
+      oninput="setVal('${item.id}','order',this.value)" />
     <button class="row-clear" title="Clear this item" aria-label="Clear this item"
       onclick="clearRow('${item.id}')">✕</button>
   `;
@@ -1337,7 +1289,6 @@ function clearRow(id) {
   if (!prev.have && !prev.order) return; // nothing to clear
   setVal(id, 'have', 0);
   setVal(id, 'order', 0);
-  orderManual[id] = false;
   const ds = domSafe(id);
   const hv = document.getElementById(`have-${ds}`);
   const ov = document.getElementById(`order-${ds}`);
@@ -1361,7 +1312,6 @@ function doUndo() {
   const { id, prev } = undoState;
   setVal(id, 'have', prev.have);
   setVal(id, 'order', prev.order);
-  if (prev.order > 0) orderManual[id] = true;
   const ds = domSafe(id);
   const hv = document.getElementById(`have-${ds}`);
   const ov = document.getElementById(`order-${ds}`);
@@ -1384,30 +1334,6 @@ function setVal(id, field, val) {
   saveInventory();
   updateTotals();
   updateOrderTotal();
-}
-
-// User typed into "We have": store it, then auto-suggest "To order" from the
-// par level (unless the user already entered an order qty by hand).
-function onHaveInput(id, val) {
-  setVal(id, 'have', val);
-  applySuggestion(id);
-}
-
-// User typed into "To order": store it and remember it as a manual override.
-function onOrderInput(id, val) {
-  orderManual[id] = true;
-  setVal(id, 'order', val);
-}
-
-// If a par is set and the order wasn't hand-entered, fill order = par - have.
-function applySuggestion(id) {
-  const par = getPar(id);
-  if (par <= 0 || orderManual[id]) return;
-  const have = getInv(id).have || 0;
-  const suggested = Math.max(0, par - have);
-  setVal(id, 'order', suggested);
-  const ov = document.getElementById(`order-${domSafe(id)}`);
-  if (ov) ov.value = suggested || '';
 }
 
 function updateTotals() {
@@ -1722,9 +1648,8 @@ function downloadHistoryCSV(idx) {
 // CLEAR
 // ═══════════════════════════════════════
 function confirmClear() {
-  if (confirm('Clear all inventory counts for a new count?\n\nCustom items, prices and par levels will be kept.')) {
+  if (confirm('Clear all inventory counts for a new count?\n\nCustom items and prices will be kept.')) {
     state.inventory = {};
-    Object.keys(orderManual).forEach(k => delete orderManual[k]);
     saveInventory();
     buildInventoryForm();
     buildPricingForm();
@@ -1815,11 +1740,6 @@ function buildManagePage() {
             ${isCustom ? '<span style="color:var(--pink);font-size:10px;">custom item</span>' : '<span style="color:var(--text-mid);font-size:10px;">base item</span>'}
           </div>
         </div>
-        <div class="manage-item-par">
-          <label>Par</label>
-          <input type="number" min="0" inputmode="numeric" value="${getPar(item.id) || ''}" placeholder="–"
-            onchange="setParFromInput('${item.id}', this.value)" />
-        </div>
         ${isCustom
           ? `<button class="btn-remove-item" onclick="removeCustomItem('${section.id}','${item.id}')">Remove</button>`
           : `<span style="font-size:11px;color:#ccc;">locked</span>`
@@ -1836,12 +1756,6 @@ function buildManagePage() {
     wrap.appendChild(body);
     container.appendChild(wrap);
   });
-}
-
-function setParFromInput(id, val) {
-  setPar(id, parseInt(val) || 0);
-  buildInventoryForm(); // refresh par hints / suggestions on the inventory page
-  showToast('✓ Par saved');
 }
 
 function manageAddItem(sectionId) {
