@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
 <!-- PWA: installable, works offline -->
 <link rel="manifest" href="manifest.webmanifest" />
@@ -375,6 +375,84 @@
   .btn-whatsapp:hover { background: #1ecb4f; }
   .btn-whatsapp svg { flex-shrink: 0; }
 
+  .btn-copy {
+    flex: 0 0 auto;
+    background: var(--gray-light);
+    border: 1px solid var(--gray-border);
+    border-radius: 10px;
+    color: var(--text-mid);
+    font-size: 16px;
+    padding: 12px 14px;
+    cursor: pointer;
+    min-height: 44px;
+    min-width: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn-copy:active { background: var(--gray-border); }
+
+  /* Per-row clear button — hidden on touch (swipe is used there), shown on
+     hover-capable pointers (desktop) where swipe isn't available. */
+  .hdr-spacer, .row-clear { display: none; }
+  .row-clear {
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: none;
+    color: var(--pink-light);
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0;
+    border-radius: 6px;
+  }
+  .row-clear:hover { color: var(--pink); background: var(--pink-bg); }
+  @media (hover: hover) and (pointer: fine) {
+    .section-header, .item-row { grid-template-columns: 1fr 46px 64px 64px 28px; }
+    .hdr-spacer { display: block; }
+    .row-clear { display: flex; }
+  }
+
+  /* Undo toast (after clearing a row) */
+  .undo-toast {
+    position: fixed;
+    bottom: 78px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--text-dark);
+    color: var(--white);
+    padding: 8px 8px 8px 16px;
+    border-radius: 24px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s;
+    z-index: 350;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.3);
+    white-space: nowrap;
+  }
+  .undo-toast.show { opacity: 1; pointer-events: auto; }
+  .undo-toast button {
+    background: var(--pink-light);
+    color: var(--text-dark);
+    border: none;
+    border-radius: 18px;
+    padding: 6px 14px;
+    font-weight: 800;
+    font-size: 13px;
+    cursor: pointer;
+    min-height: 36px;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
   /* ── PRICING PAGE ── */
   .pricing-intro {
     background: var(--brown-bg);
@@ -669,6 +747,7 @@
   <!-- SEND BAR -->
   <div class="send-bar">
     <button class="btn-clear" onclick="confirmClear()">🔄 Clear</button>
+    <button class="btn-copy" onclick="copySummary()" title="Copy summary" aria-label="Copy summary">📋</button>
     <button class="btn-whatsapp" onclick="sendWhatsApp()">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="white"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>
       Send to WhatsApp
@@ -709,6 +788,12 @@
 
 <!-- Saved toast -->
 <div class="manage-saved-banner" id="saved-banner">✓ Saved</div>
+
+<!-- Undo toast (after clearing a row) -->
+<div class="undo-toast" id="undo-toast">
+  <span id="undo-toast-msg">Item cleared</span>
+  <button onclick="doUndo()">Undo</button>
+</div>
 
 <script>
 // ═══════════════════════════════════════
@@ -955,11 +1040,14 @@ function saveInventory()   { localStorage.setItem(LS_KEYS.inventory,   JSON.stri
 function savePrices()      { localStorage.setItem(LS_KEYS.prices,      JSON.stringify(state.prices)); }
 function saveCustomItems() { localStorage.setItem(LS_KEYS.customItems, JSON.stringify(state.customItems)); }
 
-function showSavedBanner() {
+function showToast(msg) {
   const b = document.getElementById('saved-banner');
+  if (!b) return;
+  b.textContent = msg;
   b.classList.add('show');
   setTimeout(() => b.classList.remove('show'), 1500);
 }
+function showSavedBanner() { showToast('✓ Saved'); }
 
 function getInv(id) {
   if (!state.inventory[id]) state.inventory[id] = { have: 0, order: 0 };
@@ -1000,6 +1088,7 @@ function buildInventoryForm() {
       <div class="col-label">UNIT</div>
       <div class="col-label">WE HAVE</div>
       <div class="col-label">TO ORDER</div>
+      <div class="hdr-spacer"></div>
     `;
     container.appendChild(hdr);
 
@@ -1031,6 +1120,8 @@ function makeItemRow(item) {
       id="order-${ds}" inputmode="numeric" class="${inv.order ? 'order-value' : ''}"
       onchange="setVal('${item.id}','order',this.value)"
       oninput="setVal('${item.id}','order',this.value)" />
+    <button class="row-clear" title="Clear this item" aria-label="Clear this item"
+      onclick="clearRow('${item.id}')">✕</button>
   `;
 
   // Add swipe-to-clear gesture
@@ -1069,17 +1160,53 @@ function addSwipeToItemRow(row, id) {
       // Swiped right - clear this item
       row.classList.add('swipe-hint');
       setTimeout(() => {
-        setVal(id, 'have', 0);
-        setVal(id, 'order', 0);
-        const ds = domSafe(id);
-        const hv = document.getElementById(`have-${ds}`);
-        const ov = document.getElementById(`order-${ds}`);
-        if (hv) hv.value = '';
-        if (ov) ov.value = '';
+        clearRow(id);
         row.classList.remove('swipe-hint');
       }, 200);
     }
   }, false);
+}
+
+// Clear one item's counts (used by both swipe-to-clear and the desktop ✕
+// button), offering an Undo for a few seconds afterwards.
+function clearRow(id) {
+  const inv = getInv(id);
+  const prev = { have: inv.have || 0, order: inv.order || 0 };
+  if (!prev.have && !prev.order) return; // nothing to clear
+  setVal(id, 'have', 0);
+  setVal(id, 'order', 0);
+  const ds = domSafe(id);
+  const hv = document.getElementById(`have-${ds}`);
+  const ov = document.getElementById(`order-${ds}`);
+  if (hv) hv.value = '';
+  if (ov) ov.value = '';
+  showUndoToast(id, prev);
+}
+
+let undoState = null;
+let undoTimer = null;
+function showUndoToast(id, prev) {
+  undoState = { id, prev };
+  const t = document.getElementById('undo-toast');
+  if (!t) return;
+  t.classList.add('show');
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(() => { t.classList.remove('show'); undoState = null; }, 4000);
+}
+function doUndo() {
+  if (!undoState) return;
+  const { id, prev } = undoState;
+  setVal(id, 'have', prev.have);
+  setVal(id, 'order', prev.order);
+  const ds = domSafe(id);
+  const hv = document.getElementById(`have-${ds}`);
+  const ov = document.getElementById(`order-${ds}`);
+  if (hv) hv.value = prev.have || '';
+  if (ov) ov.value = prev.order || '';
+  undoState = null;
+  clearTimeout(undoTimer);
+  const t = document.getElementById('undo-toast');
+  if (t) t.classList.remove('show');
 }
 
 function setVal(id, field, val) {
@@ -1171,9 +1298,9 @@ function updateOrderTotal() {
 }
 
 // ═══════════════════════════════════════
-// WHATSAPP
+// SHARE (WhatsApp / Copy)
 // ═══════════════════════════════════════
-function sendWhatsApp() {
+function buildSummaryText() {
   const dateVal = document.getElementById('inv-date').value;
   const staffVal = document.getElementById('staff-name').value.trim();
   const dateStr = dateVal
@@ -1215,8 +1342,35 @@ function sendWhatsApp() {
     msg += `*ESTIMATED ORDER VALUE: $${orderTotal.toFixed(2)}*\n`;
   }
 
-  const encoded = encodeURIComponent(msg);
+  return msg;
+}
+
+function sendWhatsApp() {
+  const encoded = encodeURIComponent(buildSummaryText());
   window.open(`https://wa.me/?text=${encoded}`, '_blank');
+}
+
+// Copy the summary to the clipboard as a fallback when WhatsApp isn't available.
+function copySummary() {
+  const text = buildSummaryText();
+  const done = () => showToast('✓ Copied to clipboard');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+  } else {
+    fallbackCopy(text, done);
+  }
+}
+function fallbackCopy(text, cb) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.focus();
+  ta.select();
+  try { document.execCommand('copy'); } catch (e) {}
+  document.body.removeChild(ta);
+  if (cb) cb();
 }
 
 // ═══════════════════════════════════════
