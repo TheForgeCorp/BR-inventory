@@ -3,6 +3,16 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+
+<!-- PWA: installable, works offline -->
+<link rel="manifest" href="manifest.webmanifest" />
+<meta name="theme-color" content="#E8006B" />
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" />
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="BR Inventory" />
 <style>
   /* Phone preview wrapper — simulates a phone screen on desktop */
   html { background: #888; }
@@ -844,6 +854,27 @@ const SECTIONS = [
 ];
 
 // ═══════════════════════════════════════
+// STABLE IDS
+// Counts and prices are keyed by a stable item id (derived from the section
+// and item name), never by list position. This means adding, removing or
+// reordering items in SECTIONS can no longer shift saved data onto the wrong
+// product.
+// ═══════════════════════════════════════
+function slugify(s) {
+  return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+function domSafe(s) {
+  return String(s).replace(/[^a-zA-Z0-9_-]/g, '-');
+}
+
+SECTIONS.forEach(section => {
+  section.id = slugify(section.name);
+  section.items.forEach(item => {
+    if (!item.id) item.id = section.id + '::' + slugify(item.name);
+  });
+});
+
+// ═══════════════════════════════════════
 // STATE + LOCALSTORAGE PERSISTENCE
 // ═══════════════════════════════════════
 const LS_KEYS = {
@@ -851,7 +882,62 @@ const LS_KEYS = {
   prices:      'br_prices',
   customItems: 'br_custom_items',
   staffDate:   'br_staff_date',
+  schema:      'br_schema',
 };
+const SCHEMA_VERSION = '2';
+
+// One-time migration from the original position-keyed format (v1, where data
+// lived at inventory[sectionIndex][itemIndex]) to the id-keyed format (v2).
+function migrateIfNeeded() {
+  if (localStorage.getItem(LS_KEYS.schema) === SCHEMA_VERSION) return;
+  try {
+    const oldInv    = JSON.parse(localStorage.getItem(LS_KEYS.inventory))   || {};
+    const oldPrices = JSON.parse(localStorage.getItem(LS_KEYS.prices))      || {};
+    const oldCustom = JSON.parse(localStorage.getItem(LS_KEYS.customItems)) || {};
+
+    // v1 is recognisable by purely-numeric top-level keys; v2 ids contain "::".
+    const looksV1 = Object.keys({ ...oldInv, ...oldPrices, ...oldCustom })
+      .some(k => /^\d+$/.test(k));
+    if (!looksV1) { localStorage.setItem(LS_KEYS.schema, SCHEMA_VERSION); return; }
+
+    const newInv = {}, newPrices = {}, newCustom = {};
+
+    SECTIONS.forEach((section, si) => {
+      // Rebuild this section's custom items with stable ids.
+      const customsV1 = Array.isArray(oldCustom[si]) ? oldCustom[si] : [];
+      const customsV2 = customsV1.map((it, j) => ({
+        name: it.name,
+        unit: it.unit || 'TUB',
+        id: section.id + '::c::' + slugify(it.name) + '::' + j,
+      }));
+      if (customsV2.length) newCustom[section.id] = customsV2;
+
+      // Map an old position (ii) -> new id, then carry data across.
+      const idForPos = ii => ii < section.items.length
+        ? section.items[ii].id
+        : (customsV2[ii - section.items.length] || {}).id;
+
+      const invSec = oldInv[si] || {};
+      Object.keys(invSec).forEach(ii => {
+        const id = idForPos(Number(ii));
+        if (id) newInv[id] = invSec[ii];
+      });
+      const priceSec = oldPrices[si] || {};
+      Object.keys(priceSec).forEach(ii => {
+        const id = idForPos(Number(ii));
+        if (id && priceSec[ii]) newPrices[id] = priceSec[ii];
+      });
+    });
+
+    localStorage.setItem(LS_KEYS.inventory,   JSON.stringify(newInv));
+    localStorage.setItem(LS_KEYS.prices,      JSON.stringify(newPrices));
+    localStorage.setItem(LS_KEYS.customItems, JSON.stringify(newCustom));
+  } catch (e) {
+    console.warn('Inventory data migration skipped:', e);
+  }
+  localStorage.setItem(LS_KEYS.schema, SCHEMA_VERSION);
+}
+migrateIfNeeded();
 
 function loadState() {
   try {
@@ -875,23 +961,27 @@ function showSavedBanner() {
   setTimeout(() => b.classList.remove('show'), 1500);
 }
 
-function getInv(si, ii) {
-  if (!state.inventory[si]) state.inventory[si] = {};
-  if (!state.inventory[si][ii]) state.inventory[si][ii] = { have: 0, order: 0 };
-  return state.inventory[si][ii];
+function getInv(id) {
+  if (!state.inventory[id]) state.inventory[id] = { have: 0, order: 0 };
+  return state.inventory[id];
 }
-function getPrice(si, ii) {
-  if (!state.prices[si]) state.prices[si] = {};
-  return state.prices[si][ii] || 0;
+function getPrice(id) {
+  return state.prices[id] || 0;
 }
-function setPrice(si, ii, val) {
-  if (!state.prices[si]) state.prices[si] = {};
-  state.prices[si][ii] = val;
+function setPrice(id, val) {
+  state.prices[id] = val;
   savePrices();
 }
-function getCustomItems(si) {
-  if (!state.customItems[si]) state.customItems[si] = [];
-  return state.customItems[si];
+function getCustomItems(sectionId) {
+  if (!state.customItems[sectionId]) state.customItems[sectionId] = [];
+  return state.customItems[sectionId];
+}
+
+// All items for a section (base first, then custom), each carrying its stable id.
+function itemsForSection(section) {
+  const base = section.items.map(it => ({ name: it.name, unit: it.unit, id: it.id, custom: false }));
+  const custom = getCustomItems(section.id).map(it => ({ name: it.name, unit: it.unit, id: it.id, custom: true }));
+  return base.concat(custom);
 }
 
 // ═══════════════════════════════════════
@@ -901,7 +991,7 @@ function buildInventoryForm() {
   const container = document.getElementById('inventory-form');
   container.innerHTML = '';
 
-  SECTIONS.forEach((section, si) => {
+  SECTIONS.forEach(section => {
     // Section header row
     const hdr = document.createElement('div');
     hdr.className = 'section-header';
@@ -913,10 +1003,9 @@ function buildInventoryForm() {
     `;
     container.appendChild(hdr);
 
-    // Items
-    const allItems = [...section.items, ...getCustomItems(si)];
-    allItems.forEach((item, ii) => {
-      container.appendChild(makeItemRow(si, ii, item));
+    // Items (base + custom)
+    itemsForSection(section).forEach(item => {
+      container.appendChild(makeItemRow(item));
     });
 
     // (Item management moved to ⚙️ Manage Items tab)
@@ -925,31 +1014,32 @@ function buildInventoryForm() {
   updateTotals();
 }
 
-function makeItemRow(si, ii, item) {
+function makeItemRow(item) {
   const row = document.createElement('div');
   row.className = 'item-row';
-  row.id = `inv-row-${si}-${ii}`;
-  const inv = getInv(si, ii);
+  const ds = domSafe(item.id);
+  row.id = `inv-row-${ds}`;
+  const inv = getInv(item.id);
   row.innerHTML = `
     <div class="item-name">${item.name}</div>
     <div style="text-align:center;"><span class="item-unit">${item.unit}</span></div>
     <input type="number" min="0" value="${inv.have || ''}" placeholder="0"
-      id="have-${si}-${ii}" inputmode="numeric"
-      onchange="setVal(${si},${ii},'have',this.value)"
-      oninput="setVal(${si},${ii},'have',this.value)" />
+      id="have-${ds}" inputmode="numeric" class="${inv.have ? 'has-value' : ''}"
+      onchange="setVal('${item.id}','have',this.value)"
+      oninput="setVal('${item.id}','have',this.value)" />
     <input type="number" min="0" value="${inv.order || ''}" placeholder="0"
-      id="order-${si}-${ii}" inputmode="numeric"
-      onchange="setVal(${si},${ii},'order',this.value)"
-      oninput="setVal(${si},${ii},'order',this.value)" />
+      id="order-${ds}" inputmode="numeric" class="${inv.order ? 'order-value' : ''}"
+      onchange="setVal('${item.id}','order',this.value)"
+      oninput="setVal('${item.id}','order',this.value)" />
   `;
-  
+
   // Add swipe-to-clear gesture
-  addSwipeToItemRow(row, si, ii);
-  
+  addSwipeToItemRow(row, item.id);
+
   return row;
 }
 
-function addSwipeToItemRow(row, si, ii) {
+function addSwipeToItemRow(row, id) {
   let startX = 0;
   let startY = 0;
   let isSwiping = false;
@@ -979,61 +1069,37 @@ function addSwipeToItemRow(row, si, ii) {
       // Swiped right - clear this item
       row.classList.add('swipe-hint');
       setTimeout(() => {
-        setVal(si, ii, 'have', 0);
-        setVal(si, ii, 'order', 0);
+        setVal(id, 'have', 0);
+        setVal(id, 'order', 0);
+        const ds = domSafe(id);
+        const hv = document.getElementById(`have-${ds}`);
+        const ov = document.getElementById(`order-${ds}`);
+        if (hv) hv.value = '';
+        if (ov) ov.value = '';
         row.classList.remove('swipe-hint');
       }, 200);
     }
   }, false);
 }
 
-function setVal(si, ii, field, val) {
+function setVal(id, field, val) {
   const parsed = parseInt(val) || 0;
-  getInv(si, ii)[field] = parsed;
-  const input = document.getElementById(`${field}-${si}-${ii}`);
+  getInv(id)[field] = parsed;
+  const input = document.getElementById(`${field}-${domSafe(id)}`);
   if (input) {
-    if (parsed > 0 && field === 'have') input.classList.add('has-value');
-    else if (field === 'have') input.classList.remove('has-value');
-    if (parsed > 0 && field === 'order') input.classList.add('order-value');
-    else if (field === 'order') input.classList.remove('order-value');
+    if (field === 'have')  input.classList.toggle('has-value', parsed > 0);
+    if (field === 'order') input.classList.toggle('order-value', parsed > 0);
   }
   saveInventory();
   updateTotals();
   updateOrderTotal();
 }
 
-function addCustomItem(si) {
-  const nameEl = document.getElementById(`new-name-${si}`);
-  const haveEl = document.getElementById(`new-have-${si}`);
-  const orderEl = document.getElementById(`new-order-${si}`);
-  const name = nameEl.value.trim();
-  if (!name) { nameEl.focus(); return; }
-
-  const customs = getCustomItems(si);
-  const baseCount = SECTIONS[si].items.length;
-  const ii = baseCount + customs.length;
-  customs.push({ name: name.toUpperCase(), unit: 'TUB' });
-  getInv(si, ii).have = parseInt(haveEl.value) || 0;
-  getInv(si, ii).order = parseInt(orderEl.value) || 0;
-
-  // Clear inputs
-  nameEl.value = ''; haveEl.value = ''; orderEl.value = '';
-
-  saveCustomItems();
-  saveInventory();
-
-  // Rebuild
-  buildInventoryForm();
-  buildPricingForm();
-  buildManagePage();
-}
-
 function updateTotals() {
   let totalOrder = 0;
-  SECTIONS.forEach((section, si) => {
-    const allItems = [...section.items, ...getCustomItems(si)];
-    allItems.forEach((_, ii) => {
-      totalOrder += getInv(si, ii).order || 0;
+  SECTIONS.forEach(section => {
+    itemsForSection(section).forEach(item => {
+      totalOrder += getInv(item.id).order || 0;
     });
   });
   document.getElementById('grand-order').textContent = totalOrder;
@@ -1046,7 +1112,7 @@ function buildPricingForm() {
   const container = document.getElementById('pricing-form');
   container.innerHTML = '';
 
-  SECTIONS.forEach((section, si) => {
+  SECTIONS.forEach(section => {
     const hdr = document.createElement('div');
     hdr.className = 'price-section-header';
     hdr.innerHTML = `
@@ -1056,12 +1122,12 @@ function buildPricingForm() {
     `;
     container.appendChild(hdr);
 
-    const allItems = [...section.items, ...getCustomItems(si)];
-    allItems.forEach((item, ii) => {
+    itemsForSection(section).forEach(item => {
       const row = document.createElement('div');
       row.className = 'price-row';
-      const price = getPrice(si, ii);
-      const orderQty = getInv(si, ii).order || 0;
+      const ds = domSafe(item.id);
+      const price = getPrice(item.id);
+      const orderQty = getInv(item.id).order || 0;
       const lineTotal = (price * orderQty).toFixed(2);
       row.innerHTML = `
         <div>
@@ -1069,10 +1135,10 @@ function buildPricingForm() {
           <div class="item-unit">${item.unit} · Order qty: <strong>${orderQty}</strong></div>
         </div>
         <input type="number" min="0" step="0.01" value="${price || ''}" placeholder="0.00"
-          id="price-${si}-${ii}" inputmode="decimal"
-          onchange="updatePrice(${si},${ii},this.value)"
-          oninput="updatePrice(${si},${ii},this.value)" />
-        <div class="line-total" id="linetotal-${si}-${ii}">
+          id="price-${ds}" inputmode="decimal"
+          onchange="updatePrice('${item.id}',this.value)"
+          oninput="updatePrice('${item.id}',this.value)" />
+        <div class="line-total" id="linetotal-${ds}">
           ${orderQty > 0 && price > 0 ? '$' + lineTotal : '–'}
         </div>
       `;
@@ -1083,22 +1149,21 @@ function buildPricingForm() {
   updateOrderTotal();
 }
 
-function updatePrice(si, ii, val) {
+function updatePrice(id, val) {
   const price = parseFloat(val) || 0;
-  setPrice(si, ii, price);
-  const orderQty = getInv(si, ii).order || 0;
+  setPrice(id, price);
+  const orderQty = getInv(id).order || 0;
   const lineTotal = (price * orderQty).toFixed(2);
-  const ltEl = document.getElementById(`linetotal-${si}-${ii}`);
+  const ltEl = document.getElementById(`linetotal-${domSafe(id)}`);
   if (ltEl) ltEl.textContent = (orderQty > 0 && price > 0) ? '$' + lineTotal : '–';
   updateOrderTotal();
 }
 
 function updateOrderTotal() {
   let total = 0;
-  SECTIONS.forEach((section, si) => {
-    const allItems = [...section.items, ...getCustomItems(si)];
-    allItems.forEach((_, ii) => {
-      total += getPrice(si, ii) * (getInv(si, ii).order || 0);
+  SECTIONS.forEach(section => {
+    itemsForSection(section).forEach(item => {
+      total += getPrice(item.id) * (getInv(item.id).order || 0);
     });
   });
   const el = document.getElementById('order-total-display');
@@ -1123,11 +1188,10 @@ function sendWhatsApp() {
 
   let grandOrder = 0;
 
-  SECTIONS.forEach((section, si) => {
-    const allItems = [...section.items, ...getCustomItems(si)];
+  SECTIONS.forEach(section => {
     msg += `*── ${section.name} ──*\n`;
-    allItems.forEach((item, ii) => {
-      const inv = getInv(si, ii);
+    itemsForSection(section).forEach(item => {
+      const inv = getInv(item.id);
       const have = inv.have || 0;
       const order = inv.order || 0;
       grandOrder += order;
@@ -1142,10 +1206,9 @@ function sendWhatsApp() {
 
   // Calculate order value if prices entered
   let orderTotal = 0;
-  SECTIONS.forEach((section, si) => {
-    const allItems = [...section.items, ...getCustomItems(si)];
-    allItems.forEach((_, ii) => {
-      orderTotal += getPrice(si, ii) * (getInv(si, ii).order || 0);
+  SECTIONS.forEach(section => {
+    itemsForSection(section).forEach(item => {
+      orderTotal += getPrice(item.id) * (getInv(item.id).order || 0);
     });
   });
   if (orderTotal > 0) {
@@ -1196,9 +1259,8 @@ function buildManagePage() {
   const container = document.getElementById('manage-sections');
   container.innerHTML = '';
 
-  SECTIONS.forEach((section, si) => {
-    const customs = getCustomItems(si);
-    const allItems = [...section.items, ...customs];
+  SECTIONS.forEach(section => {
+    const items = itemsForSection(section);
 
     const wrap = document.createElement('div');
     wrap.className = 'manage-section';
@@ -1207,28 +1269,30 @@ function buildManagePage() {
     const hdr = document.createElement('div');
     hdr.className = 'manage-section-header';
     hdr.innerHTML = `
-      <span>${section.name} <span style="color:#E8C4A8;font-weight:400;font-size:11px;">(${allItems.length} items)</span></span>
+      <span>${section.name} <span style="color:#E8C4A8;font-weight:400;font-size:11px;">(${items.length} items)</span></span>
       <span class="section-toggle">▼</span>
     `;
+
+    const body = document.createElement('div');
+    body.className = 'manage-section-body';
+
     hdr.addEventListener('click', () => {
       hdr.classList.toggle('collapsed');
       body.classList.toggle('collapsed');
     });
     wrap.appendChild(hdr);
 
-    const body = document.createElement('div');
-    body.className = 'manage-section-body';
-
     // Add-item form
+    const ds = domSafe(section.id);
     const addForm = document.createElement('div');
     addForm.className = 'manage-add-form';
     addForm.innerHTML = `
-      <input type="text" id="mng-name-${si}" placeholder="Item name..." />
-      <select id="mng-unit-${si}">
+      <input type="text" id="mng-name-${ds}" placeholder="Item name..." />
+      <select id="mng-unit-${ds}">
         <option value="TUB">TUB</option>
         <option value="CASE">CASE</option>
       </select>
-      <button class="btn-add-item" onclick="manageAddItem(${si})">＋ Add</button>
+      <button class="btn-add-item" onclick="manageAddItem('${section.id}')">＋ Add</button>
     `;
     body.appendChild(addForm);
 
@@ -1236,8 +1300,8 @@ function buildManagePage() {
     const list = document.createElement('div');
     list.className = 'manage-item-list';
 
-    allItems.forEach((item, ii) => {
-      const isCustom = ii >= section.items.length;
+    items.forEach(item => {
+      const isCustom = item.custom;
       const row = document.createElement('div');
       row.className = 'manage-item-row' + (isCustom ? ' is-custom' : '');
       row.innerHTML = `
@@ -1249,14 +1313,14 @@ function buildManagePage() {
           </div>
         </div>
         ${isCustom
-          ? `<button class="btn-remove-item" onclick="removeCustomItem(${si}, ${ii - section.items.length})">Remove</button>`
+          ? `<button class="btn-remove-item" onclick="removeCustomItem('${section.id}','${item.id}')">Remove</button>`
           : `<span style="font-size:11px;color:#ccc;">locked</span>`
         }
       `;
       list.appendChild(row);
     });
 
-    if (allItems.length === 0) {
+    if (items.length === 0) {
       list.innerHTML = '<div class="manage-empty">No items in this section.</div>';
     }
 
@@ -1266,14 +1330,16 @@ function buildManagePage() {
   });
 }
 
-function manageAddItem(si) {
-  const nameEl = document.getElementById(`mng-name-${si}`);
-  const unitEl = document.getElementById(`mng-unit-${si}`);
+function manageAddItem(sectionId) {
+  const ds = domSafe(sectionId);
+  const nameEl = document.getElementById(`mng-name-${ds}`);
+  const unitEl = document.getElementById(`mng-unit-${ds}`);
   const name = nameEl.value.trim();
   if (!name) { nameEl.focus(); return; }
 
-  const customs = getCustomItems(si);
-  customs.push({ name: name.toUpperCase(), unit: unitEl.value });
+  const customs = getCustomItems(sectionId);
+  const id = sectionId + '::c::' + slugify(name) + '::' + Date.now().toString(36);
+  customs.push({ name: name.toUpperCase(), unit: unitEl.value, id });
   nameEl.value = '';
 
   saveCustomItems();
@@ -1283,37 +1349,16 @@ function manageAddItem(si) {
   showSavedBanner();
 }
 
-function removeCustomItem(si, customIdx) {
-  if (!confirm(`Remove "${getCustomItems(si)[customIdx].name}" from this section?`)) return;
+function removeCustomItem(sectionId, itemId) {
+  const customs = getCustomItems(sectionId);
+  const item = customs.find(it => it.id === itemId);
+  if (!item) return;
+  if (!confirm(`Remove "${item.name}" from this section?`)) return;
 
-  const customs = getCustomItems(si);
-  const baseCount = SECTIONS[si].items.length;
-  const globalIdx = baseCount + customIdx;
-
-  // Remove from customs array
-  customs.splice(customIdx, 1);
-
-  // Shift inventory and price data for items after the removed one
-  const invSection = state.inventory[si] || {};
-  const priceSection = state.prices[si] || {};
-
-  // Remove the item's data and shift subsequent custom items down
-  for (let i = globalIdx; ; i++) {
-    if (invSection[i + 1] !== undefined) {
-      invSection[i] = invSection[i + 1];
-    } else {
-      delete invSection[i];
-      break;
-    }
-  }
-  for (let i = globalIdx; ; i++) {
-    if (priceSection[i + 1] !== undefined) {
-      priceSection[i] = priceSection[i + 1];
-    } else {
-      delete priceSection[i];
-      break;
-    }
-  }
+  // With id-keyed storage, removal is just a filter + delete — no index shifting.
+  state.customItems[sectionId] = customs.filter(it => it.id !== itemId);
+  delete state.inventory[itemId];
+  delete state.prices[itemId];
 
   saveCustomItems();
   saveInventory();
@@ -1347,6 +1392,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
   buildInventoryForm();
 });
+
+// ═══════════════════════════════════════
+// PWA SERVICE WORKER
+// Registered only over http(s); skipped when the file is opened directly
+// (file://) since service workers are not available there.
+// ═══════════════════════════════════════
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
 </script>
 </body>
 </html>
