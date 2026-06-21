@@ -644,7 +644,38 @@
   .manage-item-row:nth-child(even) { background: var(--gray-light); }
   .manage-item-row.is-custom { background: #FFF8E1; }
   .manage-item-info { flex: 1; }
+  .manage-item-par {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    flex: 0 0 auto;
+  }
+  .manage-item-par label {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    color: var(--text-mid);
+    text-transform: uppercase;
+  }
+  .manage-item-par input {
+    width: 52px;
+    border: 1px solid var(--pink-light);
+    border-radius: 8px;
+    padding: 7px 4px;
+    font-size: 15px;
+    font-weight: 600;
+    text-align: center;
+    color: var(--text-dark);
+    background: var(--white);
+    -moz-appearance: textfield;
+    appearance: textfield;
+    min-height: 40px;
+  }
+  .manage-item-par input::-webkit-inner-spin-button,
+  .manage-item-par input::-webkit-outer-spin-button { -webkit-appearance: none; }
   .manage-item-name { font-size: 13px; color: var(--text-dark); }
+  .item-par { font-size: 10px; color: var(--pink); font-weight: 600; margin-top: 2px; }
   .manage-item-meta { font-size: 10px; color: var(--text-mid); margin-top: 2px; }
   .manage-item-badge {
     font-size: 9px;
@@ -701,6 +732,98 @@
     white-space: nowrap;
   }
   .manage-saved-banner.show { opacity: 1; }
+
+  /* ── HISTORY PAGE ── */
+  .history-intro {
+    background: var(--brown-bg);
+    border-bottom: 1px solid var(--gray-border);
+    padding: 12px 16px;
+    font-size: 13px;
+    color: var(--text-mid);
+    line-height: 1.5;
+  }
+  .history-card {
+    border-bottom: 1px solid var(--gray-border);
+    background: var(--white);
+  }
+  .history-card:nth-child(even) { background: var(--gray-light); }
+  .history-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    cursor: pointer;
+    min-height: 48px;
+    gap: 8px;
+  }
+  .history-date { font-size: 14px; font-weight: 700; color: var(--text-dark); }
+  .history-sub { font-size: 11px; color: var(--text-mid); margin-top: 2px; }
+  .history-head .section-toggle { color: var(--brown-light); transition: transform 0.2s; }
+  .history-body { padding: 0 16px 12px; }
+  .history-body.collapsed { display: none; }
+  .history-line {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--text-dark);
+    padding: 4px 0;
+    border-bottom: 1px dashed var(--gray-border);
+  }
+  .history-line em { color: var(--brown-light); font-style: normal; font-size: 10px; }
+  .history-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+    flex-wrap: wrap;
+  }
+  .history-actions button {
+    flex: 1;
+    background: var(--gray-light);
+    border: 1px solid var(--gray-border);
+    border-radius: 8px;
+    color: var(--text-mid);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 9px 8px;
+    cursor: pointer;
+    min-height: 40px;
+    white-space: nowrap;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .history-actions button.history-del { color: #C62828; border-color: #FFCDD2; }
+  .history-clear-wrap { padding: 14px 16px; }
+  .btn-clear-history {
+    width: 100%;
+    background: transparent;
+    border: 1px solid #FFCDD2;
+    border-radius: 8px;
+    color: #C62828;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 11px;
+    cursor: pointer;
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+  .btn-save-snapshot {
+    display: block;
+    width: calc(100% - 32px);
+    margin: 12px 16px 0;
+    background: var(--brown);
+    border: none;
+    border-radius: 10px;
+    color: var(--white);
+    font-size: 14px;
+    font-weight: 700;
+    padding: 12px;
+    cursor: pointer;
+    min-height: 44px;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn-save-snapshot:active { background: #54281c; }
 </style>
 </head>
 <body>
@@ -718,6 +841,7 @@
 <div class="nav-tabs">
   <button class="nav-tab active" onclick="showPage('inventory', this)">🍦 Inventory</button>
   <button class="nav-tab" onclick="showPage('pricing', this)">💰 Pricing</button>
+  <button class="nav-tab" onclick="showPage('history', this)">📋 History</button>
   <button class="nav-tab" onclick="showPage('manage', this)">⚙️ Manage Items</button>
 </div>
 
@@ -743,6 +867,8 @@
     <div class="total-label">Total Units to Order</div>
     <div class="total-val-order" id="grand-order">0</div>
   </div>
+
+  <button class="btn-save-snapshot" onclick="saveSnapshotManual()">💾 Save to History</button>
 
   <!-- SEND BAR -->
   <div class="send-bar">
@@ -774,12 +900,28 @@
 </div>
 
 <!-- ═══════════════════════════════════════════ -->
+<!-- HISTORY PAGE                                -->
+<!-- ═══════════════════════════════════════════ -->
+<div id="page-history" class="page">
+
+  <div class="history-intro">
+    Saved orders are kept <strong>on this device</strong>. A snapshot is saved automatically when you send or copy a summary, or tap <strong>Save to History</strong>. Tap a snapshot to view items, copy it, or export CSV.
+  </div>
+
+  <div id="history-list"></div>
+
+  <div class="history-clear-wrap" id="history-clear-wrap" style="display:none;">
+    <button class="btn-clear-history" onclick="clearHistory()">🗑 Clear all history</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════ -->
 <!-- MANAGE ITEMS PAGE                           -->
 <!-- ═══════════════════════════════════════════ -->
 <div id="page-manage" class="page">
 
   <div class="manage-intro">
-    Add or remove items <strong>by category</strong>. Custom items are saved to this device and appear in the Inventory and Pricing pages. Base items cannot be removed.
+    Add or remove items <strong>by category</strong>, and set a <strong>Par</strong> (target stock) for any item. When a par is set, entering "We have" on the Inventory page auto-suggests "To order" (Par − Have). Custom items are saved to this device. Base items cannot be removed.
   </div>
 
   <div id="manage-sections"></div>
@@ -966,6 +1108,8 @@ const LS_KEYS = {
   inventory:   'br_inventory',
   prices:      'br_prices',
   customItems: 'br_custom_items',
+  pars:        'br_pars',
+  history:     'br_history',
   staffDate:   'br_staff_date',
   schema:      'br_schema',
 };
@@ -1030,8 +1174,10 @@ function loadState() {
       inventory:   JSON.parse(localStorage.getItem(LS_KEYS.inventory))   || {},
       prices:      JSON.parse(localStorage.getItem(LS_KEYS.prices))      || {},
       customItems: JSON.parse(localStorage.getItem(LS_KEYS.customItems)) || {},
+      pars:        JSON.parse(localStorage.getItem(LS_KEYS.pars))        || {},
+      history:     JSON.parse(localStorage.getItem(LS_KEYS.history))     || [],
     };
-  } catch(e) { return { inventory: {}, prices: {}, customItems: {} }; }
+  } catch(e) { return { inventory: {}, prices: {}, customItems: {}, pars: {}, history: [] }; }
 }
 
 const state = loadState();
@@ -1039,6 +1185,8 @@ const state = loadState();
 function saveInventory()   { localStorage.setItem(LS_KEYS.inventory,   JSON.stringify(state.inventory)); }
 function savePrices()      { localStorage.setItem(LS_KEYS.prices,      JSON.stringify(state.prices)); }
 function saveCustomItems() { localStorage.setItem(LS_KEYS.customItems, JSON.stringify(state.customItems)); }
+function savePars()        { localStorage.setItem(LS_KEYS.pars,        JSON.stringify(state.pars)); }
+function saveHistory()     { localStorage.setItem(LS_KEYS.history,     JSON.stringify(state.history)); }
 
 function showToast(msg) {
   const b = document.getElementById('saved-banner');
@@ -1060,6 +1208,18 @@ function setPrice(id, val) {
   state.prices[id] = val;
   savePrices();
 }
+function getPar(id) {
+  return state.pars[id] || 0;
+}
+function setPar(id, val) {
+  if (val > 0) state.pars[id] = val;
+  else delete state.pars[id];
+  savePars();
+}
+
+// Tracks which "to order" fields the user typed manually this session, so the
+// par-based auto-suggestion never overwrites a value entered by hand.
+const orderManual = {};
 function getCustomItems(sectionId) {
   if (!state.customItems[sectionId]) state.customItems[sectionId] = [];
   return state.customItems[sectionId];
@@ -1109,17 +1269,19 @@ function makeItemRow(item) {
   const ds = domSafe(item.id);
   row.id = `inv-row-${ds}`;
   const inv = getInv(item.id);
+  const par = getPar(item.id);
+  const parHint = par > 0 ? `<div class="item-par">Par: ${par}</div>` : '';
   row.innerHTML = `
-    <div class="item-name">${item.name}</div>
+    <div class="item-name">${item.name}${parHint}</div>
     <div style="text-align:center;"><span class="item-unit">${item.unit}</span></div>
     <input type="number" min="0" value="${inv.have || ''}" placeholder="0"
       id="have-${ds}" inputmode="numeric" class="${inv.have ? 'has-value' : ''}"
-      onchange="setVal('${item.id}','have',this.value)"
-      oninput="setVal('${item.id}','have',this.value)" />
+      onchange="onHaveInput('${item.id}',this.value)"
+      oninput="onHaveInput('${item.id}',this.value)" />
     <input type="number" min="0" value="${inv.order || ''}" placeholder="0"
       id="order-${ds}" inputmode="numeric" class="${inv.order ? 'order-value' : ''}"
-      onchange="setVal('${item.id}','order',this.value)"
-      oninput="setVal('${item.id}','order',this.value)" />
+      onchange="onOrderInput('${item.id}',this.value)"
+      oninput="onOrderInput('${item.id}',this.value)" />
     <button class="row-clear" title="Clear this item" aria-label="Clear this item"
       onclick="clearRow('${item.id}')">✕</button>
   `;
@@ -1175,6 +1337,7 @@ function clearRow(id) {
   if (!prev.have && !prev.order) return; // nothing to clear
   setVal(id, 'have', 0);
   setVal(id, 'order', 0);
+  orderManual[id] = false;
   const ds = domSafe(id);
   const hv = document.getElementById(`have-${ds}`);
   const ov = document.getElementById(`order-${ds}`);
@@ -1198,6 +1361,7 @@ function doUndo() {
   const { id, prev } = undoState;
   setVal(id, 'have', prev.have);
   setVal(id, 'order', prev.order);
+  if (prev.order > 0) orderManual[id] = true;
   const ds = domSafe(id);
   const hv = document.getElementById(`have-${ds}`);
   const ov = document.getElementById(`order-${ds}`);
@@ -1220,6 +1384,30 @@ function setVal(id, field, val) {
   saveInventory();
   updateTotals();
   updateOrderTotal();
+}
+
+// User typed into "We have": store it, then auto-suggest "To order" from the
+// par level (unless the user already entered an order qty by hand).
+function onHaveInput(id, val) {
+  setVal(id, 'have', val);
+  applySuggestion(id);
+}
+
+// User typed into "To order": store it and remember it as a manual override.
+function onOrderInput(id, val) {
+  orderManual[id] = true;
+  setVal(id, 'order', val);
+}
+
+// If a par is set and the order wasn't hand-entered, fill order = par - have.
+function applySuggestion(id) {
+  const par = getPar(id);
+  if (par <= 0 || orderManual[id]) return;
+  const have = getInv(id).have || 0;
+  const suggested = Math.max(0, par - have);
+  setVal(id, 'order', suggested);
+  const ov = document.getElementById(`order-${domSafe(id)}`);
+  if (ov) ov.value = suggested || '';
 }
 
 function updateTotals() {
@@ -1346,14 +1534,18 @@ function buildSummaryText() {
 }
 
 function sendWhatsApp() {
+  recordSnapshot();
   const encoded = encodeURIComponent(buildSummaryText());
   window.open(`https://wa.me/?text=${encoded}`, '_blank');
 }
 
 // Copy the summary to the clipboard as a fallback when WhatsApp isn't available.
 function copySummary() {
-  const text = buildSummaryText();
-  const done = () => showToast('✓ Copied to clipboard');
+  recordSnapshot();
+  copyText(buildSummaryText(), '✓ Copied to clipboard');
+}
+function copyText(text, label) {
+  const done = () => showToast(label || '✓ Copied to clipboard');
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
   } else {
@@ -1374,11 +1566,165 @@ function fallbackCopy(text, cb) {
 }
 
 // ═══════════════════════════════════════
+// HISTORY (dated snapshots, saved on this device)
+// ═══════════════════════════════════════
+function buildSnapshot() {
+  const dateVal = document.getElementById('inv-date').value;
+  const staff = document.getElementById('staff-name').value.trim();
+  const lines = [];
+  let totalOrder = 0, totalValue = 0;
+  SECTIONS.forEach(section => {
+    itemsForSection(section).forEach(item => {
+      const inv = getInv(item.id);
+      const have = inv.have || 0;
+      const order = inv.order || 0;
+      if (have > 0 || order > 0) {
+        const price = getPrice(item.id);
+        lines.push({ section: section.name, name: item.name, unit: item.unit, have, order, price });
+        totalOrder += order;
+        totalValue += price * order;
+      }
+    });
+  });
+  if (lines.length === 0) return null;
+  return { ts: Date.now(), date: dateVal || '', staff, lines, totalOrder, totalValue, text: buildSummaryText() };
+}
+
+function snapshotSignature(s) {
+  return JSON.stringify({ date: s.date, staff: s.staff, lines: s.lines });
+}
+
+// Auto-record a snapshot (on send/copy), skipping an exact duplicate of the
+// most recent one so a copy-then-send doesn't record the same order twice.
+function recordSnapshot() {
+  const snap = buildSnapshot();
+  if (!snap) return;
+  const last = state.history[0];
+  if (last && snapshotSignature(last) === snapshotSignature(snap)) return;
+  state.history.unshift(snap);
+  if (state.history.length > 50) state.history.length = 50;
+  saveHistory();
+  if (currentPage === 'history') buildHistoryPage();
+}
+
+// Manual "Save to History" button.
+function saveSnapshotManual() {
+  const snap = buildSnapshot();
+  if (!snap) { showToast('Nothing to save yet'); return; }
+  const last = state.history[0];
+  if (last && snapshotSignature(last) === snapshotSignature(snap)) {
+    showToast('Already saved');
+    return;
+  }
+  state.history.unshift(snap);
+  if (state.history.length > 50) state.history.length = 50;
+  saveHistory();
+  showToast('✓ Saved to History');
+  if (currentPage === 'history') buildHistoryPage();
+}
+
+function buildHistoryPage() {
+  const c = document.getElementById('history-list');
+  const clearWrap = document.getElementById('history-clear-wrap');
+  if (!c) return;
+  if (state.history.length === 0) {
+    c.innerHTML = '<div class="manage-empty">No saved orders yet. Sending or copying a summary saves one here.</div>';
+    if (clearWrap) clearWrap.style.display = 'none';
+    return;
+  }
+  if (clearWrap) clearWrap.style.display = '';
+  c.innerHTML = '';
+  state.history.forEach((snap, idx) => {
+    const when = snap.date
+      ? new Date(snap.date + 'T00:00:00').toLocaleDateString('en-CA', { year:'numeric', month:'short', day:'numeric' })
+      : new Date(snap.ts).toLocaleDateString('en-CA', { year:'numeric', month:'short', day:'numeric' });
+    const card = document.createElement('div');
+    card.className = 'history-card';
+    const lines = snap.lines.map(l =>
+      `<div class="history-line"><span>${l.name} <em>(${l.unit})</em></span><span>Have ${l.have} · Order ${l.order}</span></div>`
+    ).join('');
+    card.innerHTML = `
+      <div class="history-head" onclick="toggleHistory(${idx})">
+        <div>
+          <div class="history-date">${when}${snap.staff ? ' · ' + snap.staff : ''}</div>
+          <div class="history-sub">${snap.totalOrder} units${snap.totalValue > 0 ? ' · $' + snap.totalValue.toFixed(2) : ''} · ${snap.lines.length} items</div>
+        </div>
+        <span class="section-toggle">▼</span>
+      </div>
+      <div class="history-body collapsed" id="history-body-${idx}">
+        ${lines}
+        <div class="history-actions">
+          <button onclick="event.stopPropagation(); copyHistory(${idx})">📋 Copy</button>
+          <button onclick="event.stopPropagation(); downloadHistoryCSV(${idx})">⬇ CSV</button>
+          <button class="history-del" onclick="event.stopPropagation(); deleteHistory(${idx})">Delete</button>
+        </div>
+      </div>
+    `;
+    c.appendChild(card);
+  });
+}
+
+function toggleHistory(idx) {
+  const b = document.getElementById(`history-body-${idx}`);
+  if (b) b.classList.toggle('collapsed');
+}
+
+function copyHistory(idx) {
+  const s = state.history[idx];
+  if (s && s.text) copyText(s.text, '✓ Order copied');
+}
+
+function deleteHistory(idx) {
+  if (!confirm('Delete this saved order?')) return;
+  state.history.splice(idx, 1);
+  saveHistory();
+  buildHistoryPage();
+}
+
+function clearHistory() {
+  if (!confirm('Delete ALL saved orders? This cannot be undone.')) return;
+  state.history = [];
+  saveHistory();
+  buildHistoryPage();
+}
+
+// CSV export
+function csvCell(v) {
+  v = String(v == null ? '' : v);
+  return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+}
+function snapshotToCSV(snap) {
+  const rows = [['Section', 'Item', 'Unit', 'Have', 'Order', 'Unit Price', 'Line Total']];
+  snap.lines.forEach(l => {
+    rows.push([l.section, l.name, l.unit, l.have, l.order, l.price || '', l.price ? (l.price * l.order).toFixed(2) : '']);
+  });
+  rows.push([]);
+  rows.push(['', '', '', '', 'Total Units', snap.totalOrder, '']);
+  if (snap.totalValue > 0) rows.push(['', '', '', '', 'Total Value', '', snap.totalValue.toFixed(2)]);
+  return rows.map(r => r.map(csvCell).join(',')).join('\n');
+}
+function downloadHistoryCSV(idx) {
+  const s = state.history[idx];
+  if (!s) return;
+  const datePart = s.date || new Date(s.ts).toISOString().slice(0, 10);
+  const blob = new Blob([snapshotToCSV(s)], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `br-inventory-${datePart}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// ═══════════════════════════════════════
 // CLEAR
 // ═══════════════════════════════════════
 function confirmClear() {
-  if (confirm('Clear all inventory counts for a new count?\n\nCustom items and prices will be kept.')) {
+  if (confirm('Clear all inventory counts for a new count?\n\nCustom items, prices and par levels will be kept.')) {
     state.inventory = {};
+    Object.keys(orderManual).forEach(k => delete orderManual[k]);
     saveInventory();
     buildInventoryForm();
     buildPricingForm();
@@ -1397,13 +1743,16 @@ function saveStaffDate() {
 // ═══════════════════════════════════════
 // PAGE NAV
 // ═══════════════════════════════════════
+let currentPage = 'inventory';
 function showPage(page, btn) {
+  currentPage = page;
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
   document.getElementById(`page-${page}`).classList.add('active');
   if (btn) btn.classList.add('active');
   if (page === 'pricing') buildPricingForm();
   if (page === 'manage') buildManagePage();
+  if (page === 'history') buildHistoryPage();
 }
 
 // ═══════════════════════════════════════
@@ -1466,6 +1815,11 @@ function buildManagePage() {
             ${isCustom ? '<span style="color:var(--pink);font-size:10px;">custom item</span>' : '<span style="color:var(--text-mid);font-size:10px;">base item</span>'}
           </div>
         </div>
+        <div class="manage-item-par">
+          <label>Par</label>
+          <input type="number" min="0" inputmode="numeric" value="${getPar(item.id) || ''}" placeholder="–"
+            onchange="setParFromInput('${item.id}', this.value)" />
+        </div>
         ${isCustom
           ? `<button class="btn-remove-item" onclick="removeCustomItem('${section.id}','${item.id}')">Remove</button>`
           : `<span style="font-size:11px;color:#ccc;">locked</span>`
@@ -1482,6 +1836,12 @@ function buildManagePage() {
     wrap.appendChild(body);
     container.appendChild(wrap);
   });
+}
+
+function setParFromInput(id, val) {
+  setPar(id, parseInt(val) || 0);
+  buildInventoryForm(); // refresh par hints / suggestions on the inventory page
+  showToast('✓ Par saved');
 }
 
 function manageAddItem(sectionId) {
