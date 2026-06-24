@@ -2,7 +2,17 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+
+<!-- PWA: installable, works offline -->
+<link rel="manifest" href="manifest.webmanifest" />
+<meta name="theme-color" content="#E8006B" />
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" />
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="BR Inventory" />
 <style>
   /* Phone preview wrapper — simulates a phone screen on desktop */
   html { background: #888; }
@@ -365,6 +375,84 @@
   .btn-whatsapp:hover { background: #1ecb4f; }
   .btn-whatsapp svg { flex-shrink: 0; }
 
+  .btn-copy {
+    flex: 0 0 auto;
+    background: var(--gray-light);
+    border: 1px solid var(--gray-border);
+    border-radius: 10px;
+    color: var(--text-mid);
+    font-size: 16px;
+    padding: 12px 14px;
+    cursor: pointer;
+    min-height: 44px;
+    min-width: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn-copy:active { background: var(--gray-border); }
+
+  /* Per-row clear button — hidden on touch (swipe is used there), shown on
+     hover-capable pointers (desktop) where swipe isn't available. */
+  .hdr-spacer, .row-clear { display: none; }
+  .row-clear {
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: none;
+    color: var(--pink-light);
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0;
+    border-radius: 6px;
+  }
+  .row-clear:hover { color: var(--pink); background: var(--pink-bg); }
+  @media (hover: hover) and (pointer: fine) {
+    .section-header, .item-row { grid-template-columns: 1fr 46px 64px 64px 28px; }
+    .hdr-spacer { display: block; }
+    .row-clear { display: flex; }
+  }
+
+  /* Undo toast (after clearing a row) */
+  .undo-toast {
+    position: fixed;
+    bottom: 78px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--text-dark);
+    color: var(--white);
+    padding: 8px 8px 8px 16px;
+    border-radius: 24px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s;
+    z-index: 350;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.3);
+    white-space: nowrap;
+  }
+  .undo-toast.show { opacity: 1; pointer-events: auto; }
+  .undo-toast button {
+    background: var(--pink-light);
+    color: var(--text-dark);
+    border: none;
+    border-radius: 18px;
+    padding: 6px 14px;
+    font-weight: 800;
+    font-size: 13px;
+    cursor: pointer;
+    min-height: 36px;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
   /* ── PRICING PAGE ── */
   .pricing-intro {
     background: var(--brown-bg);
@@ -613,6 +701,98 @@
     white-space: nowrap;
   }
   .manage-saved-banner.show { opacity: 1; }
+
+  /* ── HISTORY PAGE ── */
+  .history-intro {
+    background: var(--brown-bg);
+    border-bottom: 1px solid var(--gray-border);
+    padding: 12px 16px;
+    font-size: 13px;
+    color: var(--text-mid);
+    line-height: 1.5;
+  }
+  .history-card {
+    border-bottom: 1px solid var(--gray-border);
+    background: var(--white);
+  }
+  .history-card:nth-child(even) { background: var(--gray-light); }
+  .history-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    cursor: pointer;
+    min-height: 48px;
+    gap: 8px;
+  }
+  .history-date { font-size: 14px; font-weight: 700; color: var(--text-dark); }
+  .history-sub { font-size: 11px; color: var(--text-mid); margin-top: 2px; }
+  .history-head .section-toggle { color: var(--brown-light); transition: transform 0.2s; }
+  .history-body { padding: 0 16px 12px; }
+  .history-body.collapsed { display: none; }
+  .history-line {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--text-dark);
+    padding: 4px 0;
+    border-bottom: 1px dashed var(--gray-border);
+  }
+  .history-line em { color: var(--brown-light); font-style: normal; font-size: 10px; }
+  .history-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+    flex-wrap: wrap;
+  }
+  .history-actions button {
+    flex: 1;
+    background: var(--gray-light);
+    border: 1px solid var(--gray-border);
+    border-radius: 8px;
+    color: var(--text-mid);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 9px 8px;
+    cursor: pointer;
+    min-height: 40px;
+    white-space: nowrap;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .history-actions button.history-del { color: #C62828; border-color: #FFCDD2; }
+  .history-clear-wrap { padding: 14px 16px; }
+  .btn-clear-history {
+    width: 100%;
+    background: transparent;
+    border: 1px solid #FFCDD2;
+    border-radius: 8px;
+    color: #C62828;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 11px;
+    cursor: pointer;
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+  .btn-save-snapshot {
+    display: block;
+    width: calc(100% - 32px);
+    margin: 12px 16px 0;
+    background: var(--brown);
+    border: none;
+    border-radius: 10px;
+    color: var(--white);
+    font-size: 14px;
+    font-weight: 700;
+    padding: 12px;
+    cursor: pointer;
+    min-height: 44px;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn-save-snapshot:active { background: #54281c; }
 </style>
 </head>
 <body>
@@ -630,6 +810,7 @@
 <div class="nav-tabs">
   <button class="nav-tab active" onclick="showPage('inventory', this)">🍦 Inventory</button>
   <button class="nav-tab" onclick="showPage('pricing', this)">💰 Pricing</button>
+  <button class="nav-tab" onclick="showPage('history', this)">📋 History</button>
   <button class="nav-tab" onclick="showPage('manage', this)">⚙️ Manage Items</button>
 </div>
 
@@ -656,9 +837,12 @@
     <div class="total-val-order" id="grand-order">0</div>
   </div>
 
+  <button class="btn-save-snapshot" onclick="saveSnapshotManual()">💾 Save to History</button>
+
   <!-- SEND BAR -->
   <div class="send-bar">
     <button class="btn-clear" onclick="confirmClear()">🔄 Clear</button>
+    <button class="btn-copy" onclick="copySummary()" title="Copy summary" aria-label="Copy summary">📋</button>
     <button class="btn-whatsapp" onclick="sendWhatsApp()">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="white"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>
       Send to WhatsApp
@@ -685,6 +869,22 @@
 </div>
 
 <!-- ═══════════════════════════════════════════ -->
+<!-- HISTORY PAGE                                -->
+<!-- ═══════════════════════════════════════════ -->
+<div id="page-history" class="page">
+
+  <div class="history-intro">
+    Saved orders are kept <strong>on this device</strong>. A snapshot is saved automatically when you send or copy a summary, or tap <strong>Save to History</strong>. Tap a snapshot to view items, copy it, or export CSV.
+  </div>
+
+  <div id="history-list"></div>
+
+  <div class="history-clear-wrap" id="history-clear-wrap" style="display:none;">
+    <button class="btn-clear-history" onclick="clearHistory()">🗑 Clear all history</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════ -->
 <!-- MANAGE ITEMS PAGE                           -->
 <!-- ═══════════════════════════════════════════ -->
 <div id="page-manage" class="page">
@@ -699,6 +899,12 @@
 
 <!-- Saved toast -->
 <div class="manage-saved-banner" id="saved-banner">✓ Saved</div>
+
+<!-- Undo toast (after clearing a row) -->
+<div class="undo-toast" id="undo-toast">
+  <span id="undo-toast-msg">Item cleared</span>
+  <button onclick="doUndo()">Undo</button>
+</div>
 
 <script>
 // ═══════════════════════════════════════
@@ -844,14 +1050,91 @@ const SECTIONS = [
 ];
 
 // ═══════════════════════════════════════
+// STABLE IDS
+// Counts and prices are keyed by a stable item id (derived from the section
+// and item name), never by list position. This means adding, removing or
+// reordering items in SECTIONS can no longer shift saved data onto the wrong
+// product.
+// ═══════════════════════════════════════
+function slugify(s) {
+  return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+function domSafe(s) {
+  return String(s).replace(/[^a-zA-Z0-9_-]/g, '-');
+}
+
+SECTIONS.forEach(section => {
+  section.id = slugify(section.name);
+  section.items.forEach(item => {
+    if (!item.id) item.id = section.id + '::' + slugify(item.name);
+  });
+});
+
+// ═══════════════════════════════════════
 // STATE + LOCALSTORAGE PERSISTENCE
 // ═══════════════════════════════════════
 const LS_KEYS = {
   inventory:   'br_inventory',
   prices:      'br_prices',
   customItems: 'br_custom_items',
+  history:     'br_history',
   staffDate:   'br_staff_date',
+  schema:      'br_schema',
 };
+const SCHEMA_VERSION = '2';
+
+// One-time migration from the original position-keyed format (v1, where data
+// lived at inventory[sectionIndex][itemIndex]) to the id-keyed format (v2).
+function migrateIfNeeded() {
+  if (localStorage.getItem(LS_KEYS.schema) === SCHEMA_VERSION) return;
+  try {
+    const oldInv    = JSON.parse(localStorage.getItem(LS_KEYS.inventory))   || {};
+    const oldPrices = JSON.parse(localStorage.getItem(LS_KEYS.prices))      || {};
+    const oldCustom = JSON.parse(localStorage.getItem(LS_KEYS.customItems)) || {};
+
+    // v1 is recognisable by purely-numeric top-level keys; v2 ids contain "::".
+    const looksV1 = Object.keys({ ...oldInv, ...oldPrices, ...oldCustom })
+      .some(k => /^\d+$/.test(k));
+    if (!looksV1) { localStorage.setItem(LS_KEYS.schema, SCHEMA_VERSION); return; }
+
+    const newInv = {}, newPrices = {}, newCustom = {};
+
+    SECTIONS.forEach((section, si) => {
+      // Rebuild this section's custom items with stable ids.
+      const customsV1 = Array.isArray(oldCustom[si]) ? oldCustom[si] : [];
+      const customsV2 = customsV1.map((it, j) => ({
+        name: it.name,
+        unit: it.unit || 'TUB',
+        id: section.id + '::c::' + slugify(it.name) + '::' + j,
+      }));
+      if (customsV2.length) newCustom[section.id] = customsV2;
+
+      // Map an old position (ii) -> new id, then carry data across.
+      const idForPos = ii => ii < section.items.length
+        ? section.items[ii].id
+        : (customsV2[ii - section.items.length] || {}).id;
+
+      const invSec = oldInv[si] || {};
+      Object.keys(invSec).forEach(ii => {
+        const id = idForPos(Number(ii));
+        if (id) newInv[id] = invSec[ii];
+      });
+      const priceSec = oldPrices[si] || {};
+      Object.keys(priceSec).forEach(ii => {
+        const id = idForPos(Number(ii));
+        if (id && priceSec[ii]) newPrices[id] = priceSec[ii];
+      });
+    });
+
+    localStorage.setItem(LS_KEYS.inventory,   JSON.stringify(newInv));
+    localStorage.setItem(LS_KEYS.prices,      JSON.stringify(newPrices));
+    localStorage.setItem(LS_KEYS.customItems, JSON.stringify(newCustom));
+  } catch (e) {
+    console.warn('Inventory data migration skipped:', e);
+  }
+  localStorage.setItem(LS_KEYS.schema, SCHEMA_VERSION);
+}
+migrateIfNeeded();
 
 function loadState() {
   try {
@@ -859,8 +1142,9 @@ function loadState() {
       inventory:   JSON.parse(localStorage.getItem(LS_KEYS.inventory))   || {},
       prices:      JSON.parse(localStorage.getItem(LS_KEYS.prices))      || {},
       customItems: JSON.parse(localStorage.getItem(LS_KEYS.customItems)) || {},
+      history:     JSON.parse(localStorage.getItem(LS_KEYS.history))     || [],
     };
-  } catch(e) { return { inventory: {}, prices: {}, customItems: {} }; }
+  } catch(e) { return { inventory: {}, prices: {}, customItems: {}, history: [] }; }
 }
 
 const state = loadState();
@@ -868,30 +1152,38 @@ const state = loadState();
 function saveInventory()   { localStorage.setItem(LS_KEYS.inventory,   JSON.stringify(state.inventory)); }
 function savePrices()      { localStorage.setItem(LS_KEYS.prices,      JSON.stringify(state.prices)); }
 function saveCustomItems() { localStorage.setItem(LS_KEYS.customItems, JSON.stringify(state.customItems)); }
+function saveHistory()     { localStorage.setItem(LS_KEYS.history,     JSON.stringify(state.history)); }
 
-function showSavedBanner() {
+function showToast(msg) {
   const b = document.getElementById('saved-banner');
+  if (!b) return;
+  b.textContent = msg;
   b.classList.add('show');
   setTimeout(() => b.classList.remove('show'), 1500);
 }
+function showSavedBanner() { showToast('✓ Saved'); }
 
-function getInv(si, ii) {
-  if (!state.inventory[si]) state.inventory[si] = {};
-  if (!state.inventory[si][ii]) state.inventory[si][ii] = { have: 0, order: 0 };
-  return state.inventory[si][ii];
+function getInv(id) {
+  if (!state.inventory[id]) state.inventory[id] = { have: 0, order: 0 };
+  return state.inventory[id];
 }
-function getPrice(si, ii) {
-  if (!state.prices[si]) state.prices[si] = {};
-  return state.prices[si][ii] || 0;
+function getPrice(id) {
+  return state.prices[id] || 0;
 }
-function setPrice(si, ii, val) {
-  if (!state.prices[si]) state.prices[si] = {};
-  state.prices[si][ii] = val;
+function setPrice(id, val) {
+  state.prices[id] = val;
   savePrices();
 }
-function getCustomItems(si) {
-  if (!state.customItems[si]) state.customItems[si] = [];
-  return state.customItems[si];
+function getCustomItems(sectionId) {
+  if (!state.customItems[sectionId]) state.customItems[sectionId] = [];
+  return state.customItems[sectionId];
+}
+
+// All items for a section (base first, then custom), each carrying its stable id.
+function itemsForSection(section) {
+  const base = section.items.map(it => ({ name: it.name, unit: it.unit, id: it.id, custom: false }));
+  const custom = getCustomItems(section.id).map(it => ({ name: it.name, unit: it.unit, id: it.id, custom: true }));
+  return base.concat(custom);
 }
 
 // ═══════════════════════════════════════
@@ -901,7 +1193,7 @@ function buildInventoryForm() {
   const container = document.getElementById('inventory-form');
   container.innerHTML = '';
 
-  SECTIONS.forEach((section, si) => {
+  SECTIONS.forEach(section => {
     // Section header row
     const hdr = document.createElement('div');
     hdr.className = 'section-header';
@@ -910,13 +1202,13 @@ function buildInventoryForm() {
       <div class="col-label">UNIT</div>
       <div class="col-label">WE HAVE</div>
       <div class="col-label">TO ORDER</div>
+      <div class="hdr-spacer"></div>
     `;
     container.appendChild(hdr);
 
-    // Items
-    const allItems = [...section.items, ...getCustomItems(si)];
-    allItems.forEach((item, ii) => {
-      container.appendChild(makeItemRow(si, ii, item));
+    // Items (base + custom)
+    itemsForSection(section).forEach(item => {
+      container.appendChild(makeItemRow(item));
     });
 
     // (Item management moved to ⚙️ Manage Items tab)
@@ -925,31 +1217,34 @@ function buildInventoryForm() {
   updateTotals();
 }
 
-function makeItemRow(si, ii, item) {
+function makeItemRow(item) {
   const row = document.createElement('div');
   row.className = 'item-row';
-  row.id = `inv-row-${si}-${ii}`;
-  const inv = getInv(si, ii);
+  const ds = domSafe(item.id);
+  row.id = `inv-row-${ds}`;
+  const inv = getInv(item.id);
   row.innerHTML = `
     <div class="item-name">${item.name}</div>
     <div style="text-align:center;"><span class="item-unit">${item.unit}</span></div>
     <input type="number" min="0" value="${inv.have || ''}" placeholder="0"
-      id="have-${si}-${ii}" inputmode="numeric"
-      onchange="setVal(${si},${ii},'have',this.value)"
-      oninput="setVal(${si},${ii},'have',this.value)" />
+      id="have-${ds}" inputmode="numeric" class="${inv.have ? 'has-value' : ''}"
+      onchange="setVal('${item.id}','have',this.value)"
+      oninput="setVal('${item.id}','have',this.value)" />
     <input type="number" min="0" value="${inv.order || ''}" placeholder="0"
-      id="order-${si}-${ii}" inputmode="numeric"
-      onchange="setVal(${si},${ii},'order',this.value)"
-      oninput="setVal(${si},${ii},'order',this.value)" />
+      id="order-${ds}" inputmode="numeric" class="${inv.order ? 'order-value' : ''}"
+      onchange="setVal('${item.id}','order',this.value)"
+      oninput="setVal('${item.id}','order',this.value)" />
+    <button class="row-clear" title="Clear this item" aria-label="Clear this item"
+      onclick="clearRow('${item.id}')">✕</button>
   `;
-  
+
   // Add swipe-to-clear gesture
-  addSwipeToItemRow(row, si, ii);
-  
+  addSwipeToItemRow(row, item.id);
+
   return row;
 }
 
-function addSwipeToItemRow(row, si, ii) {
+function addSwipeToItemRow(row, id) {
   let startX = 0;
   let startY = 0;
   let isSwiping = false;
@@ -979,61 +1274,73 @@ function addSwipeToItemRow(row, si, ii) {
       // Swiped right - clear this item
       row.classList.add('swipe-hint');
       setTimeout(() => {
-        setVal(si, ii, 'have', 0);
-        setVal(si, ii, 'order', 0);
+        clearRow(id);
         row.classList.remove('swipe-hint');
       }, 200);
     }
   }, false);
 }
 
-function setVal(si, ii, field, val) {
+// Clear one item's counts (used by both swipe-to-clear and the desktop ✕
+// button), offering an Undo for a few seconds afterwards.
+function clearRow(id) {
+  const inv = getInv(id);
+  const prev = { have: inv.have || 0, order: inv.order || 0 };
+  if (!prev.have && !prev.order) return; // nothing to clear
+  setVal(id, 'have', 0);
+  setVal(id, 'order', 0);
+  const ds = domSafe(id);
+  const hv = document.getElementById(`have-${ds}`);
+  const ov = document.getElementById(`order-${ds}`);
+  if (hv) hv.value = '';
+  if (ov) ov.value = '';
+  showUndoToast(id, prev);
+}
+
+let undoState = null;
+let undoTimer = null;
+function showUndoToast(id, prev) {
+  undoState = { id, prev };
+  const t = document.getElementById('undo-toast');
+  if (!t) return;
+  t.classList.add('show');
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(() => { t.classList.remove('show'); undoState = null; }, 4000);
+}
+function doUndo() {
+  if (!undoState) return;
+  const { id, prev } = undoState;
+  setVal(id, 'have', prev.have);
+  setVal(id, 'order', prev.order);
+  const ds = domSafe(id);
+  const hv = document.getElementById(`have-${ds}`);
+  const ov = document.getElementById(`order-${ds}`);
+  if (hv) hv.value = prev.have || '';
+  if (ov) ov.value = prev.order || '';
+  undoState = null;
+  clearTimeout(undoTimer);
+  const t = document.getElementById('undo-toast');
+  if (t) t.classList.remove('show');
+}
+
+function setVal(id, field, val) {
   const parsed = parseInt(val) || 0;
-  getInv(si, ii)[field] = parsed;
-  const input = document.getElementById(`${field}-${si}-${ii}`);
+  getInv(id)[field] = parsed;
+  const input = document.getElementById(`${field}-${domSafe(id)}`);
   if (input) {
-    if (parsed > 0 && field === 'have') input.classList.add('has-value');
-    else if (field === 'have') input.classList.remove('has-value');
-    if (parsed > 0 && field === 'order') input.classList.add('order-value');
-    else if (field === 'order') input.classList.remove('order-value');
+    if (field === 'have')  input.classList.toggle('has-value', parsed > 0);
+    if (field === 'order') input.classList.toggle('order-value', parsed > 0);
   }
   saveInventory();
   updateTotals();
   updateOrderTotal();
 }
 
-function addCustomItem(si) {
-  const nameEl = document.getElementById(`new-name-${si}`);
-  const haveEl = document.getElementById(`new-have-${si}`);
-  const orderEl = document.getElementById(`new-order-${si}`);
-  const name = nameEl.value.trim();
-  if (!name) { nameEl.focus(); return; }
-
-  const customs = getCustomItems(si);
-  const baseCount = SECTIONS[si].items.length;
-  const ii = baseCount + customs.length;
-  customs.push({ name: name.toUpperCase(), unit: 'TUB' });
-  getInv(si, ii).have = parseInt(haveEl.value) || 0;
-  getInv(si, ii).order = parseInt(orderEl.value) || 0;
-
-  // Clear inputs
-  nameEl.value = ''; haveEl.value = ''; orderEl.value = '';
-
-  saveCustomItems();
-  saveInventory();
-
-  // Rebuild
-  buildInventoryForm();
-  buildPricingForm();
-  buildManagePage();
-}
-
 function updateTotals() {
   let totalOrder = 0;
-  SECTIONS.forEach((section, si) => {
-    const allItems = [...section.items, ...getCustomItems(si)];
-    allItems.forEach((_, ii) => {
-      totalOrder += getInv(si, ii).order || 0;
+  SECTIONS.forEach(section => {
+    itemsForSection(section).forEach(item => {
+      totalOrder += getInv(item.id).order || 0;
     });
   });
   document.getElementById('grand-order').textContent = totalOrder;
@@ -1046,7 +1353,7 @@ function buildPricingForm() {
   const container = document.getElementById('pricing-form');
   container.innerHTML = '';
 
-  SECTIONS.forEach((section, si) => {
+  SECTIONS.forEach(section => {
     const hdr = document.createElement('div');
     hdr.className = 'price-section-header';
     hdr.innerHTML = `
@@ -1056,12 +1363,12 @@ function buildPricingForm() {
     `;
     container.appendChild(hdr);
 
-    const allItems = [...section.items, ...getCustomItems(si)];
-    allItems.forEach((item, ii) => {
+    itemsForSection(section).forEach(item => {
       const row = document.createElement('div');
       row.className = 'price-row';
-      const price = getPrice(si, ii);
-      const orderQty = getInv(si, ii).order || 0;
+      const ds = domSafe(item.id);
+      const price = getPrice(item.id);
+      const orderQty = getInv(item.id).order || 0;
       const lineTotal = (price * orderQty).toFixed(2);
       row.innerHTML = `
         <div>
@@ -1069,10 +1376,10 @@ function buildPricingForm() {
           <div class="item-unit">${item.unit} · Order qty: <strong>${orderQty}</strong></div>
         </div>
         <input type="number" min="0" step="0.01" value="${price || ''}" placeholder="0.00"
-          id="price-${si}-${ii}" inputmode="decimal"
-          onchange="updatePrice(${si},${ii},this.value)"
-          oninput="updatePrice(${si},${ii},this.value)" />
-        <div class="line-total" id="linetotal-${si}-${ii}">
+          id="price-${ds}" inputmode="decimal"
+          onchange="updatePrice('${item.id}',this.value)"
+          oninput="updatePrice('${item.id}',this.value)" />
+        <div class="line-total" id="linetotal-${ds}">
           ${orderQty > 0 && price > 0 ? '$' + lineTotal : '–'}
         </div>
       `;
@@ -1083,22 +1390,21 @@ function buildPricingForm() {
   updateOrderTotal();
 }
 
-function updatePrice(si, ii, val) {
+function updatePrice(id, val) {
   const price = parseFloat(val) || 0;
-  setPrice(si, ii, price);
-  const orderQty = getInv(si, ii).order || 0;
+  setPrice(id, price);
+  const orderQty = getInv(id).order || 0;
   const lineTotal = (price * orderQty).toFixed(2);
-  const ltEl = document.getElementById(`linetotal-${si}-${ii}`);
+  const ltEl = document.getElementById(`linetotal-${domSafe(id)}`);
   if (ltEl) ltEl.textContent = (orderQty > 0 && price > 0) ? '$' + lineTotal : '–';
   updateOrderTotal();
 }
 
 function updateOrderTotal() {
   let total = 0;
-  SECTIONS.forEach((section, si) => {
-    const allItems = [...section.items, ...getCustomItems(si)];
-    allItems.forEach((_, ii) => {
-      total += getPrice(si, ii) * (getInv(si, ii).order || 0);
+  SECTIONS.forEach(section => {
+    itemsForSection(section).forEach(item => {
+      total += getPrice(item.id) * (getInv(item.id).order || 0);
     });
   });
   const el = document.getElementById('order-total-display');
@@ -1106,9 +1412,9 @@ function updateOrderTotal() {
 }
 
 // ═══════════════════════════════════════
-// WHATSAPP
+// SHARE (WhatsApp / Copy)
 // ═══════════════════════════════════════
-function sendWhatsApp() {
+function buildSummaryText() {
   const dateVal = document.getElementById('inv-date').value;
   const staffVal = document.getElementById('staff-name').value.trim();
   const dateStr = dateVal
@@ -1123,11 +1429,10 @@ function sendWhatsApp() {
 
   let grandOrder = 0;
 
-  SECTIONS.forEach((section, si) => {
-    const allItems = [...section.items, ...getCustomItems(si)];
+  SECTIONS.forEach(section => {
     msg += `*── ${section.name} ──*\n`;
-    allItems.forEach((item, ii) => {
-      const inv = getInv(si, ii);
+    itemsForSection(section).forEach(item => {
+      const inv = getInv(item.id);
       const have = inv.have || 0;
       const order = inv.order || 0;
       grandOrder += order;
@@ -1142,18 +1447,201 @@ function sendWhatsApp() {
 
   // Calculate order value if prices entered
   let orderTotal = 0;
-  SECTIONS.forEach((section, si) => {
-    const allItems = [...section.items, ...getCustomItems(si)];
-    allItems.forEach((_, ii) => {
-      orderTotal += getPrice(si, ii) * (getInv(si, ii).order || 0);
+  SECTIONS.forEach(section => {
+    itemsForSection(section).forEach(item => {
+      orderTotal += getPrice(item.id) * (getInv(item.id).order || 0);
     });
   });
   if (orderTotal > 0) {
     msg += `*ESTIMATED ORDER VALUE: $${orderTotal.toFixed(2)}*\n`;
   }
 
-  const encoded = encodeURIComponent(msg);
+  return msg;
+}
+
+function sendWhatsApp() {
+  recordSnapshot();
+  const encoded = encodeURIComponent(buildSummaryText());
   window.open(`https://wa.me/?text=${encoded}`, '_blank');
+}
+
+// Copy the summary to the clipboard as a fallback when WhatsApp isn't available.
+function copySummary() {
+  recordSnapshot();
+  copyText(buildSummaryText(), '✓ Copied to clipboard');
+}
+function copyText(text, label) {
+  const done = () => showToast(label || '✓ Copied to clipboard');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+  } else {
+    fallbackCopy(text, done);
+  }
+}
+function fallbackCopy(text, cb) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.focus();
+  ta.select();
+  try { document.execCommand('copy'); } catch (e) {}
+  document.body.removeChild(ta);
+  if (cb) cb();
+}
+
+// ═══════════════════════════════════════
+// HISTORY (dated snapshots, saved on this device)
+// ═══════════════════════════════════════
+function buildSnapshot() {
+  const dateVal = document.getElementById('inv-date').value;
+  const staff = document.getElementById('staff-name').value.trim();
+  const lines = [];
+  let totalOrder = 0, totalValue = 0;
+  SECTIONS.forEach(section => {
+    itemsForSection(section).forEach(item => {
+      const inv = getInv(item.id);
+      const have = inv.have || 0;
+      const order = inv.order || 0;
+      if (have > 0 || order > 0) {
+        const price = getPrice(item.id);
+        lines.push({ section: section.name, name: item.name, unit: item.unit, have, order, price });
+        totalOrder += order;
+        totalValue += price * order;
+      }
+    });
+  });
+  if (lines.length === 0) return null;
+  return { ts: Date.now(), date: dateVal || '', staff, lines, totalOrder, totalValue, text: buildSummaryText() };
+}
+
+function snapshotSignature(s) {
+  return JSON.stringify({ date: s.date, staff: s.staff, lines: s.lines });
+}
+
+// Auto-record a snapshot (on send/copy), skipping an exact duplicate of the
+// most recent one so a copy-then-send doesn't record the same order twice.
+function recordSnapshot() {
+  const snap = buildSnapshot();
+  if (!snap) return;
+  const last = state.history[0];
+  if (last && snapshotSignature(last) === snapshotSignature(snap)) return;
+  state.history.unshift(snap);
+  if (state.history.length > 50) state.history.length = 50;
+  saveHistory();
+  if (currentPage === 'history') buildHistoryPage();
+}
+
+// Manual "Save to History" button.
+function saveSnapshotManual() {
+  const snap = buildSnapshot();
+  if (!snap) { showToast('Nothing to save yet'); return; }
+  const last = state.history[0];
+  if (last && snapshotSignature(last) === snapshotSignature(snap)) {
+    showToast('Already saved');
+    return;
+  }
+  state.history.unshift(snap);
+  if (state.history.length > 50) state.history.length = 50;
+  saveHistory();
+  showToast('✓ Saved to History');
+  if (currentPage === 'history') buildHistoryPage();
+}
+
+function buildHistoryPage() {
+  const c = document.getElementById('history-list');
+  const clearWrap = document.getElementById('history-clear-wrap');
+  if (!c) return;
+  if (state.history.length === 0) {
+    c.innerHTML = '<div class="manage-empty">No saved orders yet. Sending or copying a summary saves one here.</div>';
+    if (clearWrap) clearWrap.style.display = 'none';
+    return;
+  }
+  if (clearWrap) clearWrap.style.display = '';
+  c.innerHTML = '';
+  state.history.forEach((snap, idx) => {
+    const when = snap.date
+      ? new Date(snap.date + 'T00:00:00').toLocaleDateString('en-CA', { year:'numeric', month:'short', day:'numeric' })
+      : new Date(snap.ts).toLocaleDateString('en-CA', { year:'numeric', month:'short', day:'numeric' });
+    const card = document.createElement('div');
+    card.className = 'history-card';
+    const lines = snap.lines.map(l =>
+      `<div class="history-line"><span>${l.name} <em>(${l.unit})</em></span><span>Have ${l.have} · Order ${l.order}</span></div>`
+    ).join('');
+    card.innerHTML = `
+      <div class="history-head" onclick="toggleHistory(${idx})">
+        <div>
+          <div class="history-date">${when}${snap.staff ? ' · ' + snap.staff : ''}</div>
+          <div class="history-sub">${snap.totalOrder} units${snap.totalValue > 0 ? ' · $' + snap.totalValue.toFixed(2) : ''} · ${snap.lines.length} items</div>
+        </div>
+        <span class="section-toggle">▼</span>
+      </div>
+      <div class="history-body collapsed" id="history-body-${idx}">
+        ${lines}
+        <div class="history-actions">
+          <button onclick="event.stopPropagation(); copyHistory(${idx})">📋 Copy</button>
+          <button onclick="event.stopPropagation(); downloadHistoryCSV(${idx})">⬇ CSV</button>
+          <button class="history-del" onclick="event.stopPropagation(); deleteHistory(${idx})">Delete</button>
+        </div>
+      </div>
+    `;
+    c.appendChild(card);
+  });
+}
+
+function toggleHistory(idx) {
+  const b = document.getElementById(`history-body-${idx}`);
+  if (b) b.classList.toggle('collapsed');
+}
+
+function copyHistory(idx) {
+  const s = state.history[idx];
+  if (s && s.text) copyText(s.text, '✓ Order copied');
+}
+
+function deleteHistory(idx) {
+  if (!confirm('Delete this saved order?')) return;
+  state.history.splice(idx, 1);
+  saveHistory();
+  buildHistoryPage();
+}
+
+function clearHistory() {
+  if (!confirm('Delete ALL saved orders? This cannot be undone.')) return;
+  state.history = [];
+  saveHistory();
+  buildHistoryPage();
+}
+
+// CSV export
+function csvCell(v) {
+  v = String(v == null ? '' : v);
+  return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+}
+function snapshotToCSV(snap) {
+  const rows = [['Section', 'Item', 'Unit', 'Have', 'Order', 'Unit Price', 'Line Total']];
+  snap.lines.forEach(l => {
+    rows.push([l.section, l.name, l.unit, l.have, l.order, l.price || '', l.price ? (l.price * l.order).toFixed(2) : '']);
+  });
+  rows.push([]);
+  rows.push(['', '', '', '', 'Total Units', snap.totalOrder, '']);
+  if (snap.totalValue > 0) rows.push(['', '', '', '', 'Total Value', '', snap.totalValue.toFixed(2)]);
+  return rows.map(r => r.map(csvCell).join(',')).join('\n');
+}
+function downloadHistoryCSV(idx) {
+  const s = state.history[idx];
+  if (!s) return;
+  const datePart = s.date || new Date(s.ts).toISOString().slice(0, 10);
+  const blob = new Blob([snapshotToCSV(s)], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `br-inventory-${datePart}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
 }
 
 // ═══════════════════════════════════════
@@ -1180,13 +1668,16 @@ function saveStaffDate() {
 // ═══════════════════════════════════════
 // PAGE NAV
 // ═══════════════════════════════════════
+let currentPage = 'inventory';
 function showPage(page, btn) {
+  currentPage = page;
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
   document.getElementById(`page-${page}`).classList.add('active');
   if (btn) btn.classList.add('active');
   if (page === 'pricing') buildPricingForm();
   if (page === 'manage') buildManagePage();
+  if (page === 'history') buildHistoryPage();
 }
 
 // ═══════════════════════════════════════
@@ -1196,9 +1687,8 @@ function buildManagePage() {
   const container = document.getElementById('manage-sections');
   container.innerHTML = '';
 
-  SECTIONS.forEach((section, si) => {
-    const customs = getCustomItems(si);
-    const allItems = [...section.items, ...customs];
+  SECTIONS.forEach(section => {
+    const items = itemsForSection(section);
 
     const wrap = document.createElement('div');
     wrap.className = 'manage-section';
@@ -1207,28 +1697,30 @@ function buildManagePage() {
     const hdr = document.createElement('div');
     hdr.className = 'manage-section-header';
     hdr.innerHTML = `
-      <span>${section.name} <span style="color:#E8C4A8;font-weight:400;font-size:11px;">(${allItems.length} items)</span></span>
+      <span>${section.name} <span style="color:#E8C4A8;font-weight:400;font-size:11px;">(${items.length} items)</span></span>
       <span class="section-toggle">▼</span>
     `;
+
+    const body = document.createElement('div');
+    body.className = 'manage-section-body';
+
     hdr.addEventListener('click', () => {
       hdr.classList.toggle('collapsed');
       body.classList.toggle('collapsed');
     });
     wrap.appendChild(hdr);
 
-    const body = document.createElement('div');
-    body.className = 'manage-section-body';
-
     // Add-item form
+    const ds = domSafe(section.id);
     const addForm = document.createElement('div');
     addForm.className = 'manage-add-form';
     addForm.innerHTML = `
-      <input type="text" id="mng-name-${si}" placeholder="Item name..." />
-      <select id="mng-unit-${si}">
+      <input type="text" id="mng-name-${ds}" placeholder="Item name..." />
+      <select id="mng-unit-${ds}">
         <option value="TUB">TUB</option>
         <option value="CASE">CASE</option>
       </select>
-      <button class="btn-add-item" onclick="manageAddItem(${si})">＋ Add</button>
+      <button class="btn-add-item" onclick="manageAddItem('${section.id}')">＋ Add</button>
     `;
     body.appendChild(addForm);
 
@@ -1236,8 +1728,8 @@ function buildManagePage() {
     const list = document.createElement('div');
     list.className = 'manage-item-list';
 
-    allItems.forEach((item, ii) => {
-      const isCustom = ii >= section.items.length;
+    items.forEach(item => {
+      const isCustom = item.custom;
       const row = document.createElement('div');
       row.className = 'manage-item-row' + (isCustom ? ' is-custom' : '');
       row.innerHTML = `
@@ -1249,14 +1741,14 @@ function buildManagePage() {
           </div>
         </div>
         ${isCustom
-          ? `<button class="btn-remove-item" onclick="removeCustomItem(${si}, ${ii - section.items.length})">Remove</button>`
+          ? `<button class="btn-remove-item" onclick="removeCustomItem('${section.id}','${item.id}')">Remove</button>`
           : `<span style="font-size:11px;color:#ccc;">locked</span>`
         }
       `;
       list.appendChild(row);
     });
 
-    if (allItems.length === 0) {
+    if (items.length === 0) {
       list.innerHTML = '<div class="manage-empty">No items in this section.</div>';
     }
 
@@ -1266,14 +1758,16 @@ function buildManagePage() {
   });
 }
 
-function manageAddItem(si) {
-  const nameEl = document.getElementById(`mng-name-${si}`);
-  const unitEl = document.getElementById(`mng-unit-${si}`);
+function manageAddItem(sectionId) {
+  const ds = domSafe(sectionId);
+  const nameEl = document.getElementById(`mng-name-${ds}`);
+  const unitEl = document.getElementById(`mng-unit-${ds}`);
   const name = nameEl.value.trim();
   if (!name) { nameEl.focus(); return; }
 
-  const customs = getCustomItems(si);
-  customs.push({ name: name.toUpperCase(), unit: unitEl.value });
+  const customs = getCustomItems(sectionId);
+  const id = sectionId + '::c::' + slugify(name) + '::' + Date.now().toString(36);
+  customs.push({ name: name.toUpperCase(), unit: unitEl.value, id });
   nameEl.value = '';
 
   saveCustomItems();
@@ -1283,37 +1777,16 @@ function manageAddItem(si) {
   showSavedBanner();
 }
 
-function removeCustomItem(si, customIdx) {
-  if (!confirm(`Remove "${getCustomItems(si)[customIdx].name}" from this section?`)) return;
+function removeCustomItem(sectionId, itemId) {
+  const customs = getCustomItems(sectionId);
+  const item = customs.find(it => it.id === itemId);
+  if (!item) return;
+  if (!confirm(`Remove "${item.name}" from this section?`)) return;
 
-  const customs = getCustomItems(si);
-  const baseCount = SECTIONS[si].items.length;
-  const globalIdx = baseCount + customIdx;
-
-  // Remove from customs array
-  customs.splice(customIdx, 1);
-
-  // Shift inventory and price data for items after the removed one
-  const invSection = state.inventory[si] || {};
-  const priceSection = state.prices[si] || {};
-
-  // Remove the item's data and shift subsequent custom items down
-  for (let i = globalIdx; ; i++) {
-    if (invSection[i + 1] !== undefined) {
-      invSection[i] = invSection[i + 1];
-    } else {
-      delete invSection[i];
-      break;
-    }
-  }
-  for (let i = globalIdx; ; i++) {
-    if (priceSection[i + 1] !== undefined) {
-      priceSection[i] = priceSection[i + 1];
-    } else {
-      delete priceSection[i];
-      break;
-    }
-  }
+  // With id-keyed storage, removal is just a filter + delete — no index shifting.
+  state.customItems[sectionId] = customs.filter(it => it.id !== itemId);
+  delete state.inventory[itemId];
+  delete state.prices[itemId];
 
   saveCustomItems();
   saveInventory();
@@ -1347,6 +1820,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
   buildInventoryForm();
 });
+
+// ═══════════════════════════════════════
+// PWA SERVICE WORKER
+// Registered only over http(s); skipped when the file is opened directly
+// (file://) since service workers are not available there.
+// ═══════════════════════════════════════
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
 </script>
 </body>
 </html>
